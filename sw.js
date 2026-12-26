@@ -1,5 +1,5 @@
 /* sauna Base Service Worker — App Shell Caching & Offline Fallback */
-const CACHE_NAME = 'sauna-base-v1.1.7';
+const CACHE_NAME = 'sauna-base-v1.1.8';
 const APP_SHELL = [
   './',
   './index.html',
@@ -44,7 +44,8 @@ self.addEventListener('fetch', (event) => {
     url.hostname.includes('generativelanguage.googleapis.com') ||
     url.hostname.includes('places.googleapis.com') ||
     url.hostname.includes('maps.googleapis.com') ||
-    url.hostname.includes('cartocdn.com')
+    url.hostname.includes('cartocdn.com') ||
+    url.hostname.includes('cyberjapandata.gsi.go.jp')
   ) {
     return;
   }

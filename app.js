@@ -2,7 +2,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = 'v1.1.7';
+  const APP_VERSION = 'v1.1.8';
 
   const STORAGE_KEYS = {
     settings: 'saunaBase.settings.v1',
@@ -737,10 +737,10 @@
         scrollWheelZoom: false,
       }).setView([currentCoords.lat, currentCoords.lng], 12);
 
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-        attribution: '&copy; OpenStreetMap &copy; CARTO',
-        subdomains: 'abcd',
-        maxZoom: 19,
+      L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png', {
+        attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener noreferrer">地理院タイル</a>',
+        maxZoom: 18,
+        minZoom: 5,
       }).addTo(exploreMap);
 
       mapMarkersLayer = L.layerGroup().addTo(exploreMap);
@@ -818,7 +818,7 @@
     });
 
     if (boundsPoints.length >= 2) {
-      exploreMap.fitBounds(L.latLngBounds(boundsPoints), { padding: [26, 26], maxZoom: 15 });
+      exploreMap.fitBounds(L.latLngBounds(boundsPoints), { padding: [34, 34], maxZoom: 15 });
     } else {
       exploreMap.setView([currentCoords.lat, currentCoords.lng], 13);
     }
@@ -939,7 +939,10 @@
         <article class="card p-4 space-y-3" data-facility-id="${escapeHTML(f.id)}">
           <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
-              <h3 class="text-sm font-bold text-slate-50 leading-snug">${escapeHTML(f.name)}</h3>
+              <h3 class="text-sm font-bold text-slate-50 leading-snug flex items-center gap-1.5">
+                <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-amber-500 text-forest-950 text-[11px] font-extrabold shrink-0">${idx + 1}</span>
+                <span class="truncate">${escapeHTML(f.name)}</span>
+              </h3>
               <p class="text-[11px] text-slate-400 mt-0.5 truncate">${escapeHTML(f.address)}</p>
             </div>
             <div class="text-right shrink-0">
