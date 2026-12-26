@@ -1,5 +1,5 @@
 /* sauna Base Service Worker — App Shell Caching & Offline Fallback */
-const CACHE_NAME = 'sauna-base-v1.1.6';
+const CACHE_NAME = 'sauna-base-v1.1.7';
 const APP_SHELL = [
   './',
   './index.html',
@@ -37,13 +37,14 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
-  // Never cache external API calls (GAS / Gemini / Google Places)
+  // Never cache external API calls or map tiles
   if (
     url.hostname.includes('script.google.com') ||
     url.hostname.includes('script.googleusercontent.com') ||
     url.hostname.includes('generativelanguage.googleapis.com') ||
     url.hostname.includes('places.googleapis.com') ||
-    url.hostname.includes('maps.googleapis.com')
+    url.hostname.includes('maps.googleapis.com') ||
+    url.hostname.includes('cartocdn.com')
   ) {
     return;
   }

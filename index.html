@@ -46,6 +46,10 @@
     };
   </script>
 
+  <!-- Leaflet (lightweight interactive map, no extra API key required) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
+
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body class="bg-forest-950 text-slate-100 antialiased selection:bg-amber-500/30 selection:text-amber-200">
@@ -76,7 +80,7 @@
           <div class="min-w-0">
             <div class="flex items-center gap-1.5 min-w-0">
               <h1 class="text-base font-bold tracking-tight text-slate-50 leading-tight truncate">sauna Base</h1>
-              <span id="appVersionBadge" class="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-forest-800 text-amber-300 border border-amber-500/30 shrink-0">v1.1.6</span>
+              <span id="appVersionBadge" class="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-forest-800 text-amber-300 border border-amber-500/30 shrink-0">v1.1.7</span>
             </div>
             <div class="flex items-center gap-1.5 mt-0.5">
               <span id="connectionDot" class="inline-block w-2 h-2 rounded-full bg-amber-400"></span>
@@ -163,11 +167,39 @@
           </div>
 
           <!-- Source indicator -->
-          <div class="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-forest-700/50">
-            <span id="exploreSourceLabel">表示元: サンプルデータ（松戸・千葉・都内近郊）</span>
-            <button id="summarizeAllBtn" type="button" class="text-amber-400 hover:text-amber-300 font-medium underline underline-offset-2 transition">
+          <div class="flex items-start justify-between gap-2 text-[11px] text-slate-400 pt-1 border-t border-forest-700/50">
+            <span id="exploreSourceLabel" class="min-w-0 break-words leading-relaxed">表示元: サンプルデータ（松戸・千葉・都内近郊）</span>
+            <button id="summarizeAllBtn" type="button" class="shrink-0 whitespace-nowrap text-amber-400 hover:text-amber-300 font-medium underline underline-offset-2 transition">
               AI一括要約
             </button>
+          </div>
+        </div>
+
+        <!-- Candidate Map Card (Leaflet + Dark Tiles) -->
+        <div id="saunaMapCard" class="card overflow-hidden">
+          <div class="flex items-center justify-between gap-2 px-3.5 py-2.5 border-b border-forest-700/60">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <svg class="w-4 h-4 text-amber-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+                <circle cx="12" cy="10" r="3"/>
+              </svg>
+              <span id="mapCardTitle" class="text-xs font-bold text-slate-100 truncate">マップ表示</span>
+            </div>
+            <button
+              id="toggleMapBtn"
+              type="button"
+              aria-expanded="true"
+              aria-controls="saunaMapWrapper"
+              class="shrink-0 whitespace-nowrap text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-forest-800 hover:bg-forest-700 border border-forest-600/70 text-slate-200 transition"
+            >
+              折りたたむ
+            </button>
+          </div>
+          <div id="saunaMapWrapper" class="relative">
+            <div id="saunaMap" class="h-56 w-full bg-forest-950" aria-label="候補サウナの地図"></div>
+            <p id="mapFallbackMsg" class="hidden absolute inset-0 flex items-center justify-center text-xs text-slate-400 bg-forest-950/90 px-4 text-center">
+              地図を読み込めませんでした（オフラインまたは通信環境を確認してください）
+            </p>
           </div>
         </div>
 

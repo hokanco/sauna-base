@@ -2,7 +2,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = 'v1.1.6';
+  const APP_VERSION = 'v1.1.7';
 
   const STORAGE_KEYS = {
     settings: 'saunaBase.settings.v1',
@@ -209,6 +209,11 @@
   });
 
   const summarizingIds = new Set();
+  let exploreMap = null;
+  let mapMarkersLayer = null;
+  let mapUserMarker = null;
+  let lastMapKey = '';
+  let mapCollapsed = false;
   let currentCoords = { ...DEFAULT_COORDS };
   let currentAreaFilter = 'すべて';
   let currentSearchQuery = '';
@@ -702,6 +707,124 @@
       .sort((a, b) => a.distanceKm - b.distanceKm);
   }
 
+  function updateExploreMap() {
+    const titleEl = $('#mapCardTitle');
+    const wrapper = $('#saunaMapWrapper');
+    const fallbackEl = $('#mapFallbackMsg');
+    const mapEl = $('#saunaMap');
+    if (!mapEl || !wrapper) return;
+
+    const validFacilities = currentFacilities.filter(
+      (f) => Number.isFinite(Number(f.lat)) && Number.isFinite(Number(f.lng))
+    );
+    if (titleEl) {
+      titleEl.textContent = validFacilities.length
+        ? `マップ表示（${validFacilities.length}件）`
+        : 'マップ表示';
+    }
+    if (mapCollapsed) return;
+
+    if (typeof window.L === 'undefined' || !navigator.onLine) {
+      if (fallbackEl) fallbackEl.classList.remove('hidden');
+      return;
+    }
+    if (fallbackEl) fallbackEl.classList.add('hidden');
+
+    if (!exploreMap) {
+      exploreMap = L.map(mapEl, {
+        zoomControl: true,
+        attributionControl: true,
+        scrollWheelZoom: false,
+      }).setView([currentCoords.lat, currentCoords.lng], 12);
+
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; OpenStreetMap &copy; CARTO',
+        subdomains: 'abcd',
+        maxZoom: 19,
+      }).addTo(exploreMap);
+
+      mapMarkersLayer = L.layerGroup().addTo(exploreMap);
+
+      // Handle clicks on popup "カードへ" buttons
+      mapEl.addEventListener('click', (e) => {
+        const jumpBtn = e.target.closest('.map-jump-card-btn');
+        if (!jumpBtn) return;
+        const id = jumpBtn.dataset.id;
+        const card = document.querySelector(`article[data-facility-id="${CSS.escape(id)}"]`);
+        if (card) {
+          card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          card.classList.remove('card-highlight');
+          void card.offsetWidth;
+          card.classList.add('card-highlight');
+          exploreMap.closePopup();
+        }
+      });
+    }
+
+    const boundsKey = `${currentCoords.lat.toFixed(4)},${currentCoords.lng.toFixed(4)}|${validFacilities.map((f) => f.id).join(',')}`;
+    const shouldRefit = boundsKey !== lastMapKey;
+    if (!shouldRefit) return;
+    lastMapKey = boundsKey;
+
+    mapMarkersLayer.clearLayers();
+    const boundsPoints = [];
+
+    // Reference / current location dot
+    const userIcon = L.divIcon({
+      className: '',
+      html: '<div class="user-map-pin" aria-label="現在地"></div>',
+      iconSize: [14, 14],
+      iconAnchor: [7, 7],
+    });
+    mapUserMarker = L.marker([currentCoords.lat, currentCoords.lng], {
+      icon: userIcon,
+      zIndexOffset: 500,
+    })
+      .bindPopup('<div class="text-xs font-bold text-teal-300">現在地 / 基準地点</div>')
+      .addTo(mapMarkersLayer);
+    boundsPoints.push([currentCoords.lat, currentCoords.lng]);
+
+    // Numbered sauna candidate pins
+    validFacilities.forEach((f, idx) => {
+      const lat = Number(f.lat);
+      const lng = Number(f.lng);
+      const pinIcon = L.divIcon({
+        className: '',
+        html: `<div class="sauna-map-pin">${idx + 1}</div>`,
+        iconSize: [28, 28],
+        iconAnchor: [14, 14],
+        popupAnchor: [0, -14],
+      });
+      const stars = f.rating ? `★${f.rating.toFixed(1)}` : '';
+      const dist = Number.isFinite(f.distanceKm)
+        ? f.distanceKm < 1
+          ? `${Math.round(f.distanceKm * 1000)}m`
+          : `${f.distanceKm.toFixed(1)}km`
+        : '';
+      const popupHtml = `
+        <div class="space-y-1.5">
+          <div class="text-xs font-bold text-slate-50 leading-snug">${idx + 1}. ${escapeHTML(f.name)}</div>
+          <div class="text-[11px] text-amber-300 font-semibold">${[stars, dist].filter(Boolean).join(' ・ ')}</div>
+          <div class="flex items-center gap-1.5 pt-1">
+            <a href="${escapeHTML(mapsDirectionsUrl(f))}" target="_blank" rel="noopener noreferrer" class="flex-1 text-center text-[11px] font-bold py-1 px-2 rounded-lg bg-amber-500 text-forest-950 no-underline">ルート</a>
+            <button type="button" class="map-jump-card-btn flex-1 text-[11px] font-semibold py-1 px-2 rounded-lg bg-forest-700 text-slate-100 border border-forest-600" data-id="${escapeHTML(f.id)}">カードへ</button>
+          </div>
+        </div>`;
+
+      L.marker([lat, lng], { icon: pinIcon })
+        .bindPopup(popupHtml)
+        .addTo(mapMarkersLayer);
+      boundsPoints.push([lat, lng]);
+    });
+
+    if (boundsPoints.length >= 2) {
+      exploreMap.fitBounds(L.latLngBounds(boundsPoints), { padding: [26, 26], maxZoom: 15 });
+    } else {
+      exploreMap.setView([currentCoords.lat, currentCoords.lng], 13);
+    }
+    setTimeout(() => exploreMap?.invalidateSize(), 120);
+  }
+
   function renderFacilities() {
     const container = $('#saunaList');
     if (!currentFacilities.length) {
@@ -711,6 +834,7 @@
           <p class="text-xs text-slate-400">別の駅名・エリア名で検索するか、「すべて」を選択してください。</p>
         </div>
       `;
+      updateExploreMap();
       return;
     }
 
@@ -729,7 +853,7 @@
     }
 
     container.innerHTML = currentFacilities
-      .map((f) => {
+      .map((f, idx) => {
         const ai = aiSummaries[f.id] || f.defaultSummary;
         const isAiGenerated = Boolean(aiSummaries[f.id]?.generatedByGemini);
         const distLabel = Number.isFinite(f.distanceKm)
@@ -1749,6 +1873,20 @@ ${baseCaption}`;
     });
 
     $('#summarizeAllBtn').addEventListener('click', handleSummarizeAll);
+    const toggleMapBtn = $('#toggleMapBtn');
+    if (toggleMapBtn) {
+      toggleMapBtn.addEventListener('click', () => {
+        mapCollapsed = !mapCollapsed;
+        $('#saunaMapWrapper').classList.toggle('hidden', mapCollapsed);
+        toggleMapBtn.setAttribute('aria-expanded', String(!mapCollapsed));
+        toggleMapBtn.textContent = mapCollapsed ? '表示する' : '折りたたむ';
+        if (!mapCollapsed) {
+          lastMapKey = '';
+          updateExploreMap();
+          setTimeout(() => exploreMap?.invalidateSize(), 150);
+        }
+      });
+    }
 
     // Log tab listeners
     $$('#starRatingGroup .star-btn').forEach((btn) => {
