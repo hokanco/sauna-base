@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0f221e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="sauna Base">
+  <meta name="description" content="現在地からの周辺サウナ案内、Gemini口コミ要約、サ活ログ記録＆Instagram投稿文ジェネレーター、年間ダッシュボードを備えたPWAアプリ。">
+  <title>sauna Base — サ活＆周辺サウナ案内</title>
+
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+
+  <!-- Tailwind CSS Play CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            forest: {
+              950: '#08100f',
+              900: '#0c1816',
+              850: '#10211e',
+              800: '#152b27',
+              700: '#1e3c36',
+              600: '#2a524a',
+              500: '#3f766b',
+            },
+            amberGlow: {
+              400: '#fbbf24',
+              500: '#f59e0b',
+              600: '#d97706',
+              700: '#b45309',
+            }
+          },
+          fontFamily: {
+            sans: ['"Hiragino Sans"', '"Hiragino Kaku Gothic ProN"', '"Noto Sans JP"', 'system-ui', '-apple-system', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body class="bg-forest-950 text-slate-100 antialiased selection:bg-amber-500/30 selection:text-amber-200">
+  <!-- Background subtle ambient gradient -->
+  <div class="fixed inset-0 pointer-events-none -z-10 overflow-hidden" aria-hidden="true">
+    <div class="absolute -top-24 left-1/2 -translate-x-1/2 w-[520px] h-[300px] rounded-full bg-emerald-900/25 blur-3xl"></div>
+    <div class="absolute top-1/3 -right-24 w-[280px] h-[280px] rounded-full bg-amber-600/10 blur-3xl"></div>
+    <div class="absolute bottom-0 -left-20 w-[260px] h-[260px] rounded-full bg-teal-900/20 blur-3xl"></div>
+  </div>
+
+  <!-- App Container (mobile-first centered column) -->
+  <div class="min-h-dvh max-w-lg mx-auto flex flex-col relative">
+
+    <!-- Header -->
+    <header class="sticky top-0 z-30 backdrop-blur-md bg-forest-900/85 border-b border-forest-700/60 px-4 py-3 safe-top">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-forest-700 to-forest-900 border border-amber-500/35 flex items-center justify-center shadow-inner shrink-0">
+            <svg class="w-5 h-5 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M8 10c-.6-1.2-.6-2.4 0-3.6.6-1.2.6-2.4 0-3.4"/>
+              <path d="M12 9c-.6-1.2-.6-2.4 0-3.6.6-1.2.6-2.4 0-3.4"/>
+              <path d="M16 10c-.6-1.2-.6-2.4 0-3.6.6-1.2.6-2.4 0-3.4"/>
+              <rect x="4" y="14" width="16" height="6" rx="2"/>
+              <path d="M7 14c0-1.5 1.2-2.5 2.5-2.5s2.5 1 2.5 2.5"/>
+              <path d="M12 14c0-1.5 1.2-2.5 2.5-2.5S17 12.5 17 14"/>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-base font-bold tracking-tight text-slate-50 leading-tight truncate">sauna Base</h1>
+            <div class="flex items-center gap-1.5 mt-0.5">
+              <span id="connectionDot" class="inline-block w-2 h-2 rounded-full bg-amber-400"></span>
+              <span id="connectionBadge" class="text-[11px] font-medium text-slate-300 truncate">モック動作モード</span>
+              <span id="offlineChip" class="hidden text-[10px] font-semibold px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30">オフライン</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button
+            id="installAppBtn"
+            type="button"
+            class="hidden text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition"
+          >
+            追加
+          </button>
+          <button
+            id="openSettingsBtn"
+            type="button"
+            aria-label="設定を開く"
+            class="w-9 h-9 rounded-xl bg-forest-800/90 hover:bg-forest-700 border border-forest-600/60 flex items-center justify-center text-slate-200 hover:text-amber-300 transition active:scale-95"
+          >
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Tab Views -->
+    <main class="flex-1 px-4 pt-4 pb-28 space-y-5">
+
+      <!-- =========================================================
+           TAB 1: 案内 (Explore nearby saunas + Gemini review summary)
+           ========================================================= -->
+      <section id="tab-explore" role="tabpanel" aria-labelledby="nav-explore" class="space-y-4">
+        <!-- Location & Search Card -->
+        <div class="card p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-slate-100">周辺サウナを探す</h2>
+              <p id="locationStatus" class="text-xs text-slate-400 mt-0.5">現在地を取得するか、エリア名を入力してください</p>
+            </div>
+            <button
+              id="getGeoBtn"
+              type="button"
+              class="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-forest-950 font-bold text-xs transition active:scale-95 shadow-sm shadow-amber-500/20"
+            >
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="3"/>
+                <path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
+                <circle cx="12" cy="12" r="7"/>
+              </svg>
+              現在地
+            </button>
+          </div>
+
+          <form id="areaSearchForm" class="flex gap-2">
+            <input
+              id="areaQueryInput"
+              type="search"
+              placeholder="駅名・エリア名（例: 松戸、柏、上野、新宿）"
+              class="input-field flex-1 text-sm"
+            >
+            <button
+              type="submit"
+              class="px-3.5 py-2 rounded-xl bg-forest-700 hover:bg-forest-600 border border-forest-600/80 text-slate-100 font-semibold text-xs transition shrink-0"
+            >
+              検索
+            </button>
+          </form>
+
+          <!-- Quick Area Chips -->
+          <div class="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar" aria-label="エリアクイック選択">
+            <button type="button" class="area-chip" data-area="すべて">すべて</button>
+            <button type="button" class="area-chip" data-area="松戸">松戸</button>
+            <button type="button" class="area-chip" data-area="柏">柏・千葉</button>
+            <button type="button" class="area-chip" data-area="上野">上野・浅草</button>
+            <button type="button" class="area-chip" data-area="秋葉原">秋葉原・神田</button>
+            <button type="button" class="area-chip" data-area="新宿">新宿・渋谷</button>
+          </div>
+
+          <!-- Source indicator -->
+          <div class="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-forest-700/50">
+            <span id="exploreSourceLabel">表示元: サンプルデータ（松戸・千葉・都内近郊）</span>
+            <button id="summarizeAllBtn" type="button" class="text-amber-400 hover:text-amber-300 font-medium underline underline-offset-2 transition">
+              AI一括要約
+            </button>
+          </div>
+        </div>
+
+        <!-- Facility Cards List -->
+        <div id="saunaList" class="space-y-4">
+          <!-- Rendered by app.js -->
+        </div>
+      </section>
+
+      <!-- =========================================================
+           TAB 2: 記録 (Log sauna session + Instagram caption generator)
+           ========================================================= -->
+      <section id="tab-log" role="tabpanel" aria-labelledby="nav-log" class="hidden space-y-5">
+        <!-- Session Form Card -->
+        <div class="card p-4 space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 id="logFormHeading" class="text-sm font-bold text-slate-100">サ活を記録する</h2>
+              <p class="text-xs text-slate-400 mt-0.5">スプレッドシート（GAS）＆端末に保存されます</p>
+            </div>
+            <button id="cancelEditBtn" type="button" class="hidden text-xs font-medium text-slate-300 hover:text-white px-2.5 py-1 rounded-lg bg-forest-800 border border-forest-600/70">
+              編集キャンセル
+            </button>
+          </div>
+
+          <form id="saunaLogForm" class="space-y-3.5">
+            <input type="hidden" id="editRecordId" value="">
+
+            <div class="space-y-1">
+              <label for="logFacility" class="block text-xs font-semibold text-slate-300">施設名 <span class="text-amber-400">*</span></label>
+              <input
+                id="logFacility"
+                type="text"
+                list="facilitySuggestions"
+                required
+                placeholder="例: クレール松戸 / 北欧 / かるまる"
+                class="input-field w-full text-sm"
+              >
+              <datalist id="facilitySuggestions"></datalist>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div class="space-y-1">
+                <label for="logDate" class="block text-xs font-semibold text-slate-300">訪問日 <span class="text-amber-400">*</span></label>
+                <input id="logDate" type="date" required class="input-field w-full text-sm">
+              </div>
+              <div class="space-y-1">
+                <label for="logSets" class="block text-xs font-semibold text-slate-300">セット数 <span class="text-amber-400">*</span></label>
+                <input id="logSets" type="number" min="1" max="20" step="1" value="3" required class="input-field w-full text-sm">
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div class="space-y-1">
+                <label for="logSaunaTemp" class="block text-xs font-semibold text-slate-300">サウナ温度 (°C)</label>
+                <input id="logSaunaTemp" type="number" min="40" max="140" step="1" placeholder="例: 96" class="input-field w-full text-sm">
+              </div>
+              <div class="space-y-1">
+                <label for="logColdTemp" class="block text-xs font-semibold text-slate-300">水風呂温度 (°C)</label>
+                <input id="logColdTemp" type="number" min="0" max="35" step="0.5" placeholder="例: 14" class="input-field w-full text-sm">
+              </div>
+            </div>
+
+            <!-- Star Rating -->
+            <div class="space-y-1.5">
+              <span class="block text-xs font-semibold text-slate-300">ととのい評価 <span class="text-amber-400">*</span></span>
+              <div id="starRatingGroup" class="flex items-center gap-1 flex-wrap" role="radiogroup" aria-label="評価（1から5）">
+                <button type="button" class="star-btn" data-value="1" role="radio" aria-checked="false" aria-label="星1">★</button>
+                <button type="button" class="star-btn" data-value="2" role="radio" aria-checked="false" aria-label="星2">★</button>
+                <button type="button" class="star-btn" data-value="3" role="radio" aria-checked="false" aria-label="星3">★</button>
+                <button type="button" class="star-btn" data-value="4" role="radio" aria-checked="true" aria-label="星4">★</button>
+                <button type="button" class="star-btn" data-value="5" role="radio" aria-checked="false" aria-label="星5">★</button>
+                <span id="starRatingLabel" class="ml-1.5 text-[11px] font-semibold text-amber-300 whitespace-nowrap">4 / 5（いい汗かけた）</span>
+              </div>
+              <input id="logRating" type="hidden" value="4">
+            </div>
+
+            <div class="space-y-1">
+              <label for="logMemo" class="block text-xs font-semibold text-slate-300">一言メモ（ととのい度・外気浴など）</label>
+              <textarea
+                id="logMemo"
+                rows="3"
+                placeholder="例: 2セット目のアウフグースが最高。外気浴の風が心地よく、深くととのった。"
+                class="input-field w-full text-sm resize-none"
+              ></textarea>
+            </div>
+
+            <div class="flex gap-2 pt-1">
+              <button
+                id="saveLogBtn"
+                type="submit"
+                class="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-forest-950 font-bold text-sm shadow-lg shadow-amber-500/20 transition active:scale-[0.98]"
+              >
+                サ活を保存する
+              </button>
+              <button
+                id="resetLogFormBtn"
+                type="button"
+                class="py-2.5 px-3.5 rounded-xl bg-forest-800 hover:bg-forest-700 border border-forest-600/70 text-slate-300 text-xs font-semibold transition"
+              >
+                クリア
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Instagram Caption Generator Card -->
+        <div class="card p-4 space-y-3 border-amber-500/25">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-slate-100 flex items-center gap-1.5">
+                <svg class="w-4 h-4 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="2" y="2" width="20" height="20" rx="5" ry="5"/>
+                  <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/>
+                  <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/>
+                </svg>
+                Instagram投稿文ジェネレーター
+              </h3>
+              <p class="text-xs text-slate-400 mt-0.5">入力中の内容からキャプションを自動生成</p>
+            </div>
+            <button
+              id="generateCaptionBtn"
+              type="button"
+              class="shrink-0 text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-forest-700 hover:bg-forest-600 border border-forest-600 text-slate-100 transition"
+            >
+              文章生成
+            </button>
+          </div>
+
+          <div class="relative">
+            <textarea
+              id="igCaptionOutput"
+              rows="6"
+              placeholder="上のフォームを入力して「文章生成」を押すと、絵文字・ハッシュタグ付きのInstagramキャプションを作成します。"
+              class="input-field w-full text-xs leading-relaxed font-sans resize-y"
+            ></textarea>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <button
+              id="polishCaptionBtn"
+              type="button"
+              class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 transition active:scale-95"
+            >
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/>
+              </svg>
+              Geminiでブラッシュアップ
+            </button>
+
+            <!-- Accessible Copy Button with Invoker Command pattern -->
+            <span class="copy relative inline-flex items-center">
+              <button
+                type="button"
+                id="copyCaptionBtn"
+                class="copy-button inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-white text-forest-950 transition active:scale-95 min-h-[34px] min-w-[24px]"
+                command="--copy"
+                commandfor="igCaptionOutput"
+              >
+                <svg class="icon-copy w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                </svg>
+                <svg class="icon-check w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="20 6 9 17 4 12"/>
+                </svg>
+                <span class="copy-label">コピー</span>
+              </button>
+              <span class="copy-tip" role="status"></span>
+            </span>
+          </div>
+        </div>
+
+        <!-- Recent Logs History -->
+        <div class="space-y-3">
+          <div class="flex items-center justify-between px-0.5">
+            <h3 class="text-sm font-bold text-slate-200">最近のサ活ログ</h3>
+            <span id="logCountBadge" class="text-xs text-slate-400">0件</span>
+          </div>
+          <div id="recentLogsList" class="space-y-2.5">
+            <!-- Rendered by app.js -->
+          </div>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           TAB 3: まとめ (Annual Sauna Dashboard)
+           ========================================================= -->
+      <section id="tab-summary" role="tabpanel" aria-labelledby="nav-summary" class="hidden space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-100"><span id="summaryYearLabel">2026</span>年 サ活まとめ</h2>
+            <p id="lastSyncText" class="text-[11px] text-slate-400 mt-0.5">最終同期: ローカルキャッシュ表示中</p>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <select id="summaryYearSelect" aria-label="集計年を選択" class="input-field text-xs py-1.5 px-2 shrink-0">
+              <!-- Populated by app.js -->
+            </select>
+            <button
+              id="syncGasBtn"
+              type="button"
+              class="shrink-0 whitespace-nowrap inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-forest-700 hover:bg-forest-600 border border-amber-500/35 text-amber-300 font-semibold text-xs transition active:scale-95"
+            >
+              <svg id="syncIcon" class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/>
+                <path d="M21 3v5h-5"/>
+              </svg>
+              同期
+            </button>
+          </div>
+        </div>
+
+        <!-- Pending Offline Sync Banner -->
+        <div id="pendingSyncBanner" class="hidden rounded-2xl p-3 bg-amber-500/10 border border-amber-500/35 flex items-center justify-between gap-3">
+          <div class="text-xs text-amber-200">
+            <strong id="pendingSyncCount">0</strong>件の未送信ログがあります（ローカル保存済み）
+          </div>
+          <button id="retryPendingSyncBtn" type="button" class="shrink-0 text-xs font-bold px-2.5 py-1.5 rounded-lg bg-amber-500 text-forest-950 hover:bg-amber-400 transition">
+            再送信
+          </button>
+        </div>
+
+        <!-- KPI Grid -->
+        <div class="grid grid-cols-2 gap-3">
+          <div class="card p-4 relative overflow-hidden">
+            <div class="absolute -right-3 -top-3 w-14 h-14 rounded-full bg-amber-500/10"></div>
+            <p class="text-[11px] font-medium text-slate-400">総訪問回数</p>
+            <p class="text-3xl font-extrabold text-amber-400 mt-1 tabular-nums">
+              <span id="kpiTotalVisits">0</span><span class="text-sm font-semibold text-slate-400 ml-1">回</span>
+            </p>
+          </div>
+          <div class="card p-4 relative overflow-hidden">
+            <div class="absolute -right-3 -top-3 w-14 h-14 rounded-full bg-emerald-500/10"></div>
+            <p class="text-[11px] font-medium text-slate-400">総セット数</p>
+            <p class="text-3xl font-extrabold text-emerald-300 mt-1 tabular-nums">
+              <span id="kpiTotalSets">0</span><span class="text-sm font-semibold text-slate-400 ml-1">セット</span>
+            </p>
+          </div>
+          <div class="card p-3.5">
+            <p class="text-[11px] font-medium text-slate-400">平均評価</p>
+            <p class="text-xl font-bold text-slate-100 mt-0.5 tabular-nums">
+              <span class="text-amber-400 mr-1">★</span><span id="kpiAvgRating">-</span>
+            </p>
+          </div>
+          <div class="card p-3.5">
+            <p class="text-[11px] font-medium text-slate-400">平均温度（サ / 水）</p>
+            <p class="text-lg font-bold text-slate-100 mt-0.5 tabular-nums">
+              <span id="kpiAvgTemps" class="text-orange-300">-</span>
+            </p>
+          </div>
+        </div>
+
+        <!-- Monthly Chart Card (CSS Bar Chart, works 100% offline with zero deps) -->
+        <div class="card p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-slate-100">月別の訪問回数</h3>
+            <span class="text-[11px] text-slate-400">1月〜12月</span>
+          </div>
+          <div id="monthlyChart" class="grid grid-cols-12 gap-1.5 items-end h-40 pt-5 pb-1" aria-label="月別訪問回数グラフ">
+            <!-- Rendered by app.js -->
+          </div>
+        </div>
+
+        <!-- Top 3 Ranking Card -->
+        <div class="card p-4 space-y-3">
+          <h3 class="text-sm font-bold text-slate-100">よく行く施設ランキング TOP3</h3>
+          <ol id="topFacilitiesList" class="space-y-2.5">
+            <!-- Rendered by app.js -->
+          </ol>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation Bar (Mobile-first) -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-lg z-30 backdrop-blur-lg bg-forest-900/92 border-t border-forest-700/70 safe-bottom" aria-label="メインナビゲーション">
+      <div class="grid grid-cols-3 h-16 px-2" role="tablist">
+        <button id="nav-explore" type="button" role="tab" aria-selected="true" aria-controls="tab-explore" data-tab="explore" class="nav-tab active">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/>
+            <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>
+          </svg>
+          <span>案内</span>
+        </button>
+
+        <button id="nav-log" type="button" role="tab" aria-selected="false" aria-controls="tab-log" data-tab="log" class="nav-tab">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 20h9"/>
+            <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+          </svg>
+          <span>記録</span>
+        </button>
+
+        <button id="nav-summary" type="button" role="tab" aria-selected="false" aria-controls="tab-summary" data-tab="summary" class="nav-tab">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="20" x2="18" y2="10"/>
+            <line x1="12" y1="20" x2="12" y2="4"/>
+            <line x1="6" y1="20" x2="6" y2="14"/>
+          </svg>
+          <span>まとめ</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- =========================================================
+       SETTINGS MODAL (Native <dialog> with closedby="any")
+       ========================================================= -->
+  <dialog id="settingsDialog" closedby="any" aria-labelledby="settingsTitle" class="w-[calc(100%-2rem)] max-w-md rounded-2xl bg-forest-900 border border-forest-600/80 text-slate-100 p-0 shadow-2xl">
+    <div class="p-5 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h1 id="settingsTitle" class="text-base font-bold text-slate-50">連携設定</h1>
+          <p class="text-xs text-slate-400 mt-0.5">入力値はブラウザ内（localStorage）にのみ保存されます</p>
+        </div>
+        <button id="closeSettingsIconBtn" type="button" aria-label="設定を閉じる" class="w-8 h-8 rounded-lg bg-forest-800 hover:bg-forest-700 text-slate-300 flex items-center justify-center transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Current Connection Mode Status Box -->
+      <div id="settingsModeBox" class="rounded-xl p-3 bg-forest-850 border border-forest-700 flex items-center justify-between gap-2">
+        <span class="text-xs text-slate-300 font-medium">現在の接続モード</span>
+        <span id="settingsModeBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/35">
+          モック動作モード
+        </span>
+      </div>
+
+      <form id="settingsForm" class="space-y-3.5">
+        <div class="space-y-1">
+          <label for="settingGasUrl" class="block text-xs font-semibold text-slate-200">GAS WebアプリURL</label>
+          <input
+            id="settingGasUrl"
+            type="url"
+            autofocus
+            placeholder="https://script.google.com/macros/s/.../exec"
+            class="input-field w-full text-xs"
+          >
+          <p class="text-[11px] text-slate-400">サ活データの保存・取得（Googleスプレッドシート連携）に使用します。</p>
+        </div>
+
+        <div class="space-y-1">
+          <label for="settingGeminiKey" class="block text-xs font-semibold text-slate-200">Gemini APIキー</label>
+          <input
+            id="settingGeminiKey"
+            type="password"
+            autocomplete="off"
+            placeholder="AIza..."
+            class="input-field w-full text-xs"
+          >
+          <p class="text-[11px] text-slate-400">口コミ構造化要約・Instagram投稿文ブラッシュアップに使用します。</p>
+        </div>
+
+        <div class="space-y-1">
+          <label for="settingPlacesKey" class="block text-xs font-semibold text-slate-200">Google Places APIキー（任意）</label>
+          <input
+            id="settingPlacesKey"
+            type="password"
+            autocomplete="off"
+            placeholder="AIza...（空欄時はサンプルデータ使用）"
+            class="input-field w-full text-xs"
+          >
+          <p class="text-[11px] text-slate-400">※ブラウザからの直接呼び出しはCORS制限がかかるため、失敗時は自動でモックへフォールバックします。</p>
+        </div>
+
+        <div class="flex flex-wrap gap-2 pt-2">
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-forest-950 font-bold text-sm transition">
+            設定を保存
+          </button>
+          <button type="button" id="cancelSettingsBtn" class="px-4 py-2.5 rounded-xl bg-forest-800 hover:bg-forest-700 border border-forest-600/70 text-slate-200 font-semibold text-sm transition">
+            閉じる
+          </button>
+        </div>
+      </form>
+
+      <div class="pt-3 border-t border-forest-700/60 flex items-center justify-between gap-2 text-[11px]">
+        <button id="exportBackupBtn" type="button" class="text-slate-300 hover:text-amber-300 underline underline-offset-2 transition">
+          ログをJSONバックアップ
+        </button>
+        <button id="clearSettingsBtn" type="button" class="text-rose-400 hover:text-rose-300 underline underline-offset-2 transition">
+          API設定をクリア
+        </button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Toast Notifications Region (using popover="manual" per Modern Web Guidance) -->
+  <div id="toastRegion" role="region" aria-label="通知" class="toast-region"></div>
+  <!-- ARIA live region fallback for screen readers -->
+  <p class="sr-only">通知アナウンス</p>
+  <div id="ariaAnnouncer" aria-live="polite" class="sr-only"></div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>

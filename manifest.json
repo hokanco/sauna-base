@@ -1,0 +1,33 @@
+{
+  "name": "sauna Base — サ活＆周辺サウナ案内",
+  "short_name": "sauna Base",
+  "description": "現在地からの周辺サウナ案内、Gemini口コミ要約、サ活ログ記録＆Instagram投稿文ジェネレーター、年間ダッシュボードを備えたPWAアプリ。",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0b1413",
+  "theme_color": "#0f221e",
+  "lang": "ja",
+  "categories": ["lifestyle", "health", "utilities"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
