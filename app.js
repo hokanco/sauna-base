@@ -2,7 +2,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = 'v1.1.3';
+  const APP_VERSION = 'v1.1.4';
 
   const STORAGE_KEYS = {
     settings: 'saunaBase.settings.v1',
@@ -883,7 +883,8 @@
       }
       const json = await res.json();
       if (!json.ok || !json.text) {
-        throw new Error(json.error || 'GAS Gemini proxy error');
+        const prefix = json.code ? `[${json.code}] ` : '';
+        throw new Error(`${prefix}${json.error || 'GAS Gemini proxy error'}`);
       }
       return json.text;
     }
@@ -905,7 +906,7 @@
     });
     if (!res.ok) {
       const errText = await res.text().catch(() => '');
-      throw new Error(`Gemini HTTP ${res.status}: ${errText.slice(0, 120)}`);
+      throw new Error(`Gemini HTTP ${res.status}: ${errText.slice(0, 140)}`);
     }
     const data = await res.json();
     const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
@@ -947,7 +948,9 @@
 ${reviewsText}`;
 
       const raw = await callGemini(prompt, { responseMimeType: 'application/json' });
-      const parsed = JSON.parse(raw.replace(/```json|```/g, '').trim());
+      const cleaned = raw.replace(/```json|```/g, '').trim();
+      const match = cleaned.match(/\{[\s\S]*\}/);
+      const parsed = JSON.parse(match ? match[0] : cleaned);
       aiSummaries[f.id] = {
         heat: parsed.heat || '情報なし',
         cold: parsed.cold || '情報なし',
@@ -962,7 +965,8 @@ ${reviewsText}`;
       showToast(`「${f.name}」の口コミをGeminiで要約しました`, 'success');
     } catch (err) {
       console.error('Gemini summarize error:', err);
-      showToast('Gemini要約に失敗しました。APIキーや通信状況をご確認ください。', 'error');
+      const reason = String(err?.message || err || 'エラー').slice(0, 180);
+      showToast(`Gemini要約失敗: ${reason}`, 'error', 8000);
       btnEl.textContent = originalText;
       btnEl.disabled = false;
     }
@@ -1313,7 +1317,8 @@ ${baseCaption}`;
       showToast('GeminiでInstagram投稿文をブラッシュアップしました！', 'success');
     } catch (err) {
       console.error('Gemini caption polish error:', err);
-      showToast('Geminiの呼び出しに失敗しました。APIキーと通信状態をご確認ください。', 'error');
+      const reason = String(err?.message || err || 'エラー').slice(0, 180);
+      showToast(`Geminiエラー: ${reason}`, 'error', 8000);
     } finally {
       btn.disabled = false;
       btn.innerHTML = origHtml;
