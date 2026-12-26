@@ -558,6 +558,7 @@
   async function loadFacilities({ usePlacesApi = true } = {}) {
     const sourceLabel = $('#exploreSourceLabel');
 
+    let placesError = '';
     // Attempt Google Places API (via GAS proxy or direct key) if available & online
     if (usePlacesApi && canUsePlaces() && navigator.onLine) {
       try {
@@ -569,9 +570,11 @@
           renderFacilities();
           return;
         }
+        placesError = '0件';
       } catch (err) {
         console.warn('Places API failed, falling back to mock:', err);
-        showToast('Places API取得に失敗したため、サンプルデータへ切替えました', 'warning');
+        placesError = String(err?.message || err || 'エラー').slice(0, 140);
+        showToast(`Places API取得失敗: ${placesError}`, 'warning', 6500);
       }
     }
 
@@ -597,7 +600,9 @@
     list.sort((a, b) => a.distanceKm - b.distanceKm);
     currentFacilities = list;
     sourceLabel.textContent = canUsePlaces()
-      ? '表示元: サンプルデータ（Places APIフォールバック）'
+      ? placesError
+        ? `表示元: サンプル（Places失敗: ${placesError}）`
+        : '表示元: サンプルデータ（Places APIフォールバック）'
       : '表示元: サンプルデータ（松戸・千葉・都内近郊）';
     renderFacilities();
   }
