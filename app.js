@@ -2,7 +2,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = 'v1.1.4';
+  const APP_VERSION = 'v1.1.5';
 
   const STORAGE_KEYS = {
     settings: 'saunaBase.settings.v1',
@@ -891,11 +891,10 @@
 
     const key = settings.geminiKey?.trim();
     if (!key) throw new Error('NO_GEMINI_KEY');
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(key)}`;
     const body = {
       contents: [{ role: 'user', parts: [{ text: promptText }] }],
       generationConfig: {
-        temperature: 0.5,
         responseMimeType,
       },
     };

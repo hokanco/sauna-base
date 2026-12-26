@@ -108,7 +108,7 @@ function doGet(e) {
         proxy: true,
         hasGemini: Boolean(getProp_('GEMINI_API_KEY')),
         hasPlaces: Boolean(getProp_('PLACES_API_KEY')),
-        geminiModel: getProp_('GEMINI_MODEL') || 'gemini-2.5-flash',
+        geminiModel: getProp_('GEMINI_MODEL') || 'gemini-3.5-flash-lite',
       });
     }
 
@@ -237,7 +237,7 @@ function handleGeminiProxy_(payload) {
     return jsonResponse_({ ok: false, error: 'prompt is required' });
   }
 
-  const model = getProp_('GEMINI_MODEL') || 'gemini-2.5-flash';
+  const model = getProp_('GEMINI_MODEL') || 'gemini-3.5-flash-lite';
   const responseMimeType = payload.responseMimeType || 'text/plain';
   const url = 'https://generativelanguage.googleapis.com/v1beta/models/' +
     encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(apiKey);
@@ -249,7 +249,6 @@ function handleGeminiProxy_(payload) {
     payload: JSON.stringify({
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
       generationConfig: {
-        temperature: 0.5,
         responseMimeType: responseMimeType,
       },
     }),
