@@ -2,7 +2,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = 'v1.1.8';
+  const APP_VERSION = 'v1.1.9';
 
   const STORAGE_KEYS = {
     settings: 'saunaBase.settings.v1',
@@ -1000,6 +1000,8 @@
         showToast(`「${f.name}」を記録フォームに入力しました`, 'info');
       });
     });
+
+    updateExploreMap();
   }
 
   async function callGemini(promptText, { responseMimeType = 'text/plain' } = {}) {

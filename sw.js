@@ -1,5 +1,5 @@
 /* sauna Base Service Worker — App Shell Caching & Offline Fallback */
-const CACHE_NAME = 'sauna-base-v1.1.8';
+const CACHE_NAME = 'sauna-base-v1.1.9';
 const APP_SHELL = [
   './',
   './index.html',
