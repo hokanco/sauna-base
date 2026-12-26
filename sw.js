@@ -1,5 +1,5 @@
 /* sauna Base Service Worker — App Shell Caching & Offline Fallback */
-const CACHE_NAME = 'sauna-base-v1.1.1';
+const CACHE_NAME = 'sauna-base-v1.1.2';
 const APP_SHELL = [
   './',
   './index.html',
@@ -48,22 +48,18 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Same-origin app shell: Cache First, fallback to Network and update cache
+  // Same-origin app shell: Network First so updates appear immediately, fallback to cache offline
   if (url.origin === self.location.origin) {
     event.respondWith(
-      caches.match(request).then((cached) => {
-        const networkFetch = fetch(request)
-          .then((response) => {
-            if (response && response.ok && response.type === 'basic') {
-              const copy = response.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-            }
-            return response;
-          })
-          .catch(() => cached || caches.match('./index.html'));
-
-        return cached || networkFetch;
-      })
+      fetch(request)
+        .then((response) => {
+          if (response && response.ok && response.type === 'basic') {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(request).then((cached) => cached || caches.match('./index.html')))
     );
     return;
   }

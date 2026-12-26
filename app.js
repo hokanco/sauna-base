@@ -2,6 +2,8 @@
 (() => {
   'use strict';
 
+  const APP_VERSION = 'v1.1.2';
+
   const STORAGE_KEYS = {
     settings: 'saunaBase.settings.v1',
     logs: 'saunaBase.logs.v1',
@@ -1656,6 +1658,8 @@ ${baseCaption}`;
   // INIT & EVENT LISTENERS
   // ==========================================================
   function init() {
+    const versionBadge = $('#appVersionBadge');
+    if (versionBadge) versionBadge.textContent = APP_VERSION;
     // Set default date in form
     $('#logDate').value = todayISO();
     setStarRating(4);
