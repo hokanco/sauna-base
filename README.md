@@ -38,17 +38,21 @@ python3 -m http.server 8080
 - **GitHub Pages**: リポジトリの `Settings > Pages` でブランチとフォルダを選択
 - **Cloudflare Pages / Netlify**: フォルダをそのままドロップ or Git連携（Build commandは空、Output directoryは `/` または `sauna-base`）
 
-## GAS（Google Apps Script）のセットアップ
+## GAS（Google Apps Script）のセットアップ（APIプロキシ対応）
 
 1. Googleスプレッドシートを新規作成し、**拡張機能 > Apps Script** を開きます。
 2. `gas/Code.gs` の内容を貼り付けて保存します。
-3. **デプロイ > 新しいデプロイ** を選び、種類に **ウェブアプリ** を選択します。
-4. 以下を設定してデプロイします：
+3. **APIキーを隠蔽するため（推奨）**、左メニューの **プロジェクトの設定（歯車）＞ スクリプト プロパティ** に以下を追加します：
+   - `GEMINI_API_KEY`: Google AI Studio で発行した Gemini APIキー
+   - `PLACES_API_KEY`: Google Cloud Console で発行した Google Places API (New) キー（任意）
+   - `GEMINI_MODEL`: 任意（未設定時は `gemini-2.5-flash`）
+4. **デプロイ > 新しいデプロイ** を選び、種類に **ウェブアプリ** を選択します（既存URLのまま更新する場合は **デプロイ > デプロイを管理 > 編集 > 新バージョン** を選択）。
+5. 以下を設定してデプロイします：
    - **次のユーザーとして実行**: 自分
    - **アクセスできるユーザー**: 全員
-5. 発行されたURL（`https://script.google.com/macros/s/.../exec`）を、アプリの右上 **歯車アイコン（設定）＞ GAS WebアプリURL** に貼り付けて保存します。
+6. 発行されたURL（`https://script.google.com/macros/s/.../exec`）を、アプリの右上 **歯車アイコン（設定）＞ GAS WebアプリURL** に貼り付けて **「接続確認」** を押し、保存します。
 
 ## セキュリティについて
 
-- APIキー（Gemini / Google Places）およびGASのURLはソースコードに直書きせず、設定モーダルからブラウザの `localStorage` に保存する設計です。
-- 公開ホスティングで複数ユーザーに配布する場合は、GAS側をプロキシにしてAPIキーをスクリプトプロパティに隠蔽する構成を推奨します。
+- **GASプロキシ構成**: Gemini / Places APIキーはGASのスクリプトプロパティにのみ保存され、ブラウザやGitHubリポジトリには一切露出しません。
+- アプリの設定欄にある APIキー入力は、GASプロキシを使わない場合の任意（直接接続用）です。

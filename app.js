@@ -8,6 +8,7 @@
     pending: 'saunaBase.pending.v1',
     aiSummaries: 'saunaBase.aiSummaries.v1',
     lastSync: 'saunaBase.lastSync.v1',
+    gasCaps: 'saunaBase.gasCaps.v1',
   };
 
   // Default fallback coordinate: 松戸駅 (Matsudo Station)
@@ -198,6 +199,12 @@
   let pendingQueue = loadJSON(STORAGE_KEYS.pending, []);
   let aiSummaries = loadJSON(STORAGE_KEYS.aiSummaries, {});
   let lastSync = localStorage.getItem(STORAGE_KEYS.lastSync) || '';
+  let gasCapabilities = loadJSON(STORAGE_KEYS.gasCaps, {
+    checked: false,
+    proxy: false,
+    hasGemini: false,
+    hasPlaces: false,
+  });
 
   let currentCoords = { ...DEFAULT_COORDS };
   let currentAreaFilter = 'すべて';
@@ -417,16 +424,70 @@
     });
   }
 
+  function canUseGemini() {
+    return Boolean(settings.geminiKey?.trim() || (settings.gasUrl?.trim() && gasCapabilities.hasGemini));
+  }
+
+  function canUsePlaces() {
+    return Boolean(settings.placesKey?.trim() || (settings.gasUrl?.trim() && gasCapabilities.hasPlaces));
+  }
+
+  async function checkGasProxyStatus({ showToastOnResult = false } = {}) {
+    const gasUrl = settings.gasUrl?.trim();
+    if (!gasUrl || !navigator.onLine) {
+      return gasCapabilities;
+    }
+    try {
+      const sep = gasUrl.includes('?') ? '&' : '?';
+      const res = await fetch(`${gasUrl}${sep}action=status&_t=${Date.now()}`, {
+        method: 'GET',
+        cache: 'no-store',
+      });
+      if (!res.ok) throw new Error(`GAS status HTTP ${res.status}`);
+      const json = await res.json();
+      if (json && json.ok && json.proxy) {
+        gasCapabilities = {
+          checked: true,
+          proxy: true,
+          hasGemini: Boolean(json.hasGemini),
+          hasPlaces: Boolean(json.hasPlaces),
+          geminiModel: json.geminiModel || 'gemini-2.5-flash',
+        };
+      } else {
+        gasCapabilities = { checked: true, proxy: false, hasGemini: false, hasPlaces: false };
+      }
+      saveJSON(STORAGE_KEYS.gasCaps, gasCapabilities);
+      updateConnectionStatusUI();
+      if (showToastOnResult) {
+        if (gasCapabilities.proxy) {
+          const g = gasCapabilities.hasGemini ? 'Gemini有効' : 'Gemini未設定';
+          const p = gasCapabilities.hasPlaces ? 'Places有効' : 'Places未設定';
+          showToast(`GASプロキシ接続OK（${g} / ${p}）`, 'success');
+        } else {
+          showToast('GASに接続できましたが、旧版Code.gsです。最新版に更新してください。', 'warning');
+        }
+      }
+    } catch (err) {
+      console.warn('GAS status check failed:', err);
+      if (showToastOnResult) {
+        showToast('GAS接続確認に失敗しました。URL・デプロイ設定をご確認ください。', 'error');
+      }
+    }
+    return gasCapabilities;
+  }
+
   // Connection Mode Indicator
   function updateConnectionStatusUI() {
     const hasGas = Boolean(settings.gasUrl?.trim());
-    const hasGemini = Boolean(settings.geminiKey?.trim());
-    const hasPlaces = Boolean(settings.placesKey?.trim());
+    const hasGemini = canUseGemini();
+    const hasPlaces = canUsePlaces();
+    const usingProxy = hasGas && (gasCapabilities.hasGemini || gasCapabilities.hasPlaces);
 
     const badge = $('#connectionBadge');
     const dot = $('#connectionDot');
     const settingsBadge = $('#settingsModeBadge');
     const offlineChip = $('#offlineChip');
+    const proxyStatusText = $('#gasProxyStatusText');
 
     offlineChip.classList.toggle('hidden', navigator.onLine);
 
@@ -435,15 +496,15 @@
     let settingsClass = 'text-xs font-bold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/35';
 
     if (hasGas && hasGemini && hasPlaces) {
-      modeLabel = 'フルAPI連携モード';
+      modeLabel = usingProxy ? 'フル連携（GASプロキシ）' : 'フルAPI連携モード';
       dotClass = 'inline-block w-2 h-2 rounded-full bg-emerald-400';
       settingsClass = 'text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/35';
     } else if (hasGas || hasGemini || hasPlaces) {
       const parts = [];
-      if (hasGas) parts.push('GAS');
+      if (hasGas) parts.push(usingProxy ? 'GASプロキシ' : 'GAS');
       if (hasGemini) parts.push('Gemini');
       if (hasPlaces) parts.push('Places');
-      modeLabel = `API連携（${parts.join('・')}）`;
+      modeLabel = `連携中（${parts.join('・')}）`;
       dotClass = 'inline-block w-2 h-2 rounded-full bg-teal-400';
       settingsClass = 'text-xs font-bold px-2.5 py-1 rounded-full bg-teal-500/20 text-teal-300 border border-teal-500/35';
     }
@@ -452,6 +513,24 @@
     dot.className = dotClass;
     settingsBadge.textContent = modeLabel;
     settingsBadge.className = settingsClass;
+
+    if (proxyStatusText) {
+      if (!hasGas) {
+        proxyStatusText.textContent = 'GAS URL未設定';
+        proxyStatusText.className = 'text-[11px] text-slate-400';
+      } else if (!gasCapabilities.checked) {
+        proxyStatusText.textContent = '未確認（「接続確認」で確認）';
+        proxyStatusText.className = 'text-[11px] text-slate-300';
+      } else if (!gasCapabilities.proxy) {
+        proxyStatusText.textContent = '旧版GAS（プロキシ未対応）';
+        proxyStatusText.className = 'text-[11px] text-amber-300';
+      } else {
+        const g = gasCapabilities.hasGemini ? 'Gemini: ✓' : 'Gemini: 未設定';
+        const p = gasCapabilities.hasPlaces ? 'Places: ✓' : 'Places: 未設定';
+        proxyStatusText.textContent = `${g} / ${p}`;
+        proxyStatusText.className = 'text-[11px] text-emerald-300 font-semibold';
+      }
+    }
   }
 
   // Tab Switching
@@ -479,13 +558,14 @@
   async function loadFacilities({ usePlacesApi = true } = {}) {
     const sourceLabel = $('#exploreSourceLabel');
 
-    // Attempt Google Places API (New) if API key is configured & online
-    if (usePlacesApi && settings.placesKey?.trim() && navigator.onLine) {
+    // Attempt Google Places API (via GAS proxy or direct key) if available & online
+    if (usePlacesApi && canUsePlaces() && navigator.onLine) {
       try {
         const fetched = await fetchFromPlacesAPI();
         if (fetched.length > 0) {
           currentFacilities = fetched;
-          sourceLabel.textContent = `表示元: Google Places API（${fetched.length}件）`;
+          const via = settings.gasUrl?.trim() && gasCapabilities.hasPlaces ? 'GASプロキシ経由' : '直接接続';
+          sourceLabel.textContent = `表示元: Google Places API / ${via}（${fetched.length}件）`;
           renderFacilities();
           return;
         }
@@ -516,50 +596,73 @@
 
     list.sort((a, b) => a.distanceKm - b.distanceKm);
     currentFacilities = list;
-    sourceLabel.textContent = settings.placesKey?.trim()
+    sourceLabel.textContent = canUsePlaces()
       ? '表示元: サンプルデータ（Places APIフォールバック）'
       : '表示元: サンプルデータ（松戸・千葉・都内近郊）';
     renderFacilities();
   }
 
   async function fetchFromPlacesAPI() {
-    const key = settings.placesKey.trim();
     const queryText = currentSearchQuery.trim()
       ? `${currentSearchQuery.trim()} サウナ`
       : currentAreaFilter !== 'すべて'
       ? `${currentAreaFilter} サウナ`
       : 'サウナ 銭湯 スパ';
 
-    const endpoint = 'https://places.googleapis.com/v1/places:searchText';
-    const body = {
-      textQuery: queryText,
-      languageCode: 'ja',
-      maxResultCount: 8,
-      locationBias: {
-        circle: {
-          center: { latitude: currentCoords.lat, longitude: currentCoords.lng },
+    let places = [];
+    const gasUrl = settings.gasUrl?.trim();
+
+    if (gasUrl && gasCapabilities.hasPlaces) {
+      // Proxy through GAS (avoids CORS & hides PLACES_API_KEY)
+      const res = await fetch(gasUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'placesSearch',
+          textQuery: queryText,
+          lat: currentCoords.lat,
+          lng: currentCoords.lng,
           radius: 8000,
+        }),
+      });
+      if (!res.ok) throw new Error(`GAS Places HTTP ${res.status}`);
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error || 'GAS Places proxy error');
+      places = json.places || [];
+    } else {
+      const key = settings.placesKey.trim();
+      if (!key) throw new Error('NO_PLACES_KEY');
+      const endpoint = 'https://places.googleapis.com/v1/places:searchText';
+      const body = {
+        textQuery: queryText,
+        languageCode: 'ja',
+        maxResultCount: 8,
+        locationBias: {
+          circle: {
+            center: { latitude: currentCoords.lat, longitude: currentCoords.lng },
+            radius: 8000,
+          },
         },
-      },
-    };
+      };
 
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Goog-Api-Key': key,
-        'X-Goog-FieldMask':
-          'places.id,places.displayName,places.formattedAddress,places.location,places.rating,places.userRatingCount,places.reviews',
-      },
-      body: JSON.stringify(body),
-    });
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Goog-Api-Key': key,
+          'X-Goog-FieldMask':
+            'places.id,places.displayName,places.formattedAddress,places.location,places.rating,places.userRatingCount,places.reviews',
+        },
+        body: JSON.stringify(body),
+      });
 
-    if (!res.ok) {
-      throw new Error(`Places API HTTP ${res.status}`);
+      if (!res.ok) {
+        throw new Error(`Places API HTTP ${res.status}`);
+      }
+
+      const data = await res.json();
+      places = data.places || [];
     }
-
-    const data = await res.json();
-    const places = data.places || [];
 
     return places
       .map((p) => {
@@ -756,6 +859,28 @@
   }
 
   async function callGemini(promptText, { responseMimeType = 'text/plain' } = {}) {
+    const gasUrl = settings.gasUrl?.trim();
+    if (gasUrl && gasCapabilities.hasGemini) {
+      // Proxy through GAS (keeps GEMINI_API_KEY in GAS Script Properties)
+      const res = await fetch(gasUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'geminiGenerate',
+          prompt: promptText,
+          responseMimeType,
+        }),
+      });
+      if (!res.ok) {
+        throw new Error(`GAS Gemini HTTP ${res.status}`);
+      }
+      const json = await res.json();
+      if (!json.ok || !json.text) {
+        throw new Error(json.error || 'GAS Gemini proxy error');
+      }
+      return json.text;
+    }
+
     const key = settings.geminiKey?.trim();
     if (!key) throw new Error('NO_GEMINI_KEY');
     const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`;
@@ -785,8 +910,8 @@
     const f = currentFacilities.find((item) => item.id === facilityId);
     if (!f) return;
 
-    if (!settings.geminiKey?.trim()) {
-      showToast('設定（歯車アイコン）からGemini APIキーを入力するとAI要約が使えます', 'warning');
+    if (!canUseGemini()) {
+      showToast('GASプロキシ（GEMINI_API_KEY）または設定のGemini APIキーが必要です', 'warning');
       openSettingsDialog();
       return;
     }
@@ -837,8 +962,8 @@ ${reviewsText}`;
   }
 
   async function handleSummarizeAll() {
-    if (!settings.geminiKey?.trim()) {
-      showToast('設定（歯車アイコン）からGemini APIキーを入力してください', 'warning');
+    if (!canUseGemini()) {
+      showToast('GASプロキシ（GEMINI_API_KEY）または設定のGemini APIキーが必要です', 'warning');
       openSettingsDialog();
       return;
     }
@@ -1152,8 +1277,8 @@ ${reviewsText}`;
   }
 
   async function handlePolishCaption() {
-    if (!settings.geminiKey?.trim()) {
-      showToast('設定（歯車アイコン）からGemini APIキーを入力すると文章ブラッシュアップが使えます', 'warning');
+    if (!canUseGemini()) {
+      showToast('GASプロキシ（GEMINI_API_KEY）または設定のGemini APIキーが必要です', 'warning');
       openSettingsDialog();
       return;
     }
@@ -1623,7 +1748,28 @@ ${baseCaption}`;
     $('#openSettingsBtn').addEventListener('click', openSettingsDialog);
     $('#closeSettingsIconBtn').addEventListener('click', closeSettingsDialog);
     $('#cancelSettingsBtn').addEventListener('click', closeSettingsDialog);
-    $('#settingsForm').addEventListener('submit', (e) => {
+    const checkProxyBtn = $('#checkProxyStatusBtn');
+    if (checkProxyBtn) {
+      checkProxyBtn.addEventListener('click', async () => {
+        const draftUrl = $('#settingGasUrl').value.trim();
+        if (!draftUrl) {
+          showToast('先にGAS WebアプリURLを入力してください', 'warning');
+          return;
+        }
+        const prevUrl = settings.gasUrl;
+        settings.gasUrl = draftUrl;
+        checkProxyBtn.disabled = true;
+        checkProxyBtn.textContent = '確認中...';
+        try {
+          await checkGasProxyStatus({ showToastOnResult: true });
+        } finally {
+          settings.gasUrl = prevUrl;
+          checkProxyBtn.disabled = false;
+          checkProxyBtn.textContent = '接続確認';
+        }
+      });
+    }
+    $('#settingsForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       settings = {
         gasUrl: $('#settingGasUrl').value.trim(),
@@ -1631,6 +1777,12 @@ ${baseCaption}`;
         placesKey: $('#settingPlacesKey').value.trim(),
       };
       saveJSON(STORAGE_KEYS.settings, settings);
+      if (!settings.gasUrl) {
+        gasCapabilities = { checked: false, proxy: false, hasGemini: false, hasPlaces: false };
+        saveJSON(STORAGE_KEYS.gasCaps, gasCapabilities);
+      } else {
+        await checkGasProxyStatus({ showToastOnResult: false });
+      }
       updateConnectionStatusUI();
       closeSettingsDialog();
       showToast('連携設定を保存しました', 'success');
@@ -1640,7 +1792,9 @@ ${baseCaption}`;
     $('#clearSettingsBtn').addEventListener('click', () => {
       if (!window.confirm('保存されたAPIキーとGAS URLをすべてクリアしますか？')) return;
       settings = { gasUrl: '', geminiKey: '', placesKey: '' };
+      gasCapabilities = { checked: false, proxy: false, hasGemini: false, hasPlaces: false };
       saveJSON(STORAGE_KEYS.settings, settings);
+      saveJSON(STORAGE_KEYS.gasCaps, gasCapabilities);
       $('#settingGasUrl').value = '';
       $('#settingGeminiKey').value = '';
       $('#settingPlacesKey').value = '';
@@ -1654,6 +1808,9 @@ ${baseCaption}`;
     window.addEventListener('online', () => {
       updateConnectionStatusUI();
       showToast('オンラインに復帰しました', 'success');
+      if (settings.gasUrl?.trim()) {
+        checkGasProxyStatus({ showToastOnResult: false });
+      }
       if (pendingQueue.length > 0 && settings.gasUrl?.trim()) {
         retryPendingSync();
       }
@@ -1668,6 +1825,15 @@ ${baseCaption}`;
     loadFacilities({ usePlacesApi: false });
     renderRecentLogs();
     renderDashboard();
+
+    // Auto-detect GAS proxy capabilities on launch
+    if (settings.gasUrl?.trim() && navigator.onLine) {
+      checkGasProxyStatus({ showToastOnResult: false }).then(() => {
+        if (gasCapabilities.hasPlaces) {
+          loadFacilities({ usePlacesApi: true });
+        }
+      });
+    }
 
     // Register Service Worker
     if ('serviceWorker' in navigator) {
