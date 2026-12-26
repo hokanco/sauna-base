@@ -2,7 +2,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = 'v1.1.2';
+  const APP_VERSION = 'v1.1.3';
 
   const STORAGE_KEYS = {
     settings: 'saunaBase.settings.v1',
