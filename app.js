@@ -2,7 +2,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = 'v1.1.5';
+  const APP_VERSION = 'v1.1.6';
 
   const STORAGE_KEYS = {
     settings: 'saunaBase.settings.v1',
@@ -208,6 +208,7 @@
     hasPlaces: false,
   });
 
+  const summarizingIds = new Set();
   let currentCoords = { ...DEFAULT_COORDS };
   let currentAreaFilter = 'すべて';
   let currentSearchQuery = '';
@@ -570,6 +571,7 @@
           const via = settings.gasUrl?.trim() && gasCapabilities.hasPlaces ? 'GASプロキシ経由' : '直接接続';
           sourceLabel.textContent = `表示元: Google Places API / ${via}（${fetched.length}件）`;
           renderFacilities();
+          autoSummarizeTop3();
           return;
         }
         placesError = '0件';
@@ -789,6 +791,14 @@
               </div>
             </dl>
           </div>`
+          : summarizingIds.has(f.id)
+          ? `
+          <div class="rounded-xl bg-forest-950/60 border border-amber-500/35 p-3 flex items-center justify-between gap-2">
+            <span class="text-xs text-amber-200 flex items-center gap-2">
+              <span class="inline-block w-3 h-3 rounded-full border-2 border-amber-400 border-t-transparent animate-spin-fast"></span>
+              Geminiで口コミを要約中...
+            </span>
+          </div>`
           : `
           <div class="rounded-xl bg-forest-950/60 border border-dashed border-forest-600/80 p-3 flex items-center justify-between gap-2">
             <span class="text-xs text-slate-400">まだAI要約が作成されていません</span>
@@ -913,19 +923,26 @@
     return text;
   }
 
-  async function handleSummarizeFacility(facilityId, btnEl) {
+  async function handleSummarizeFacility(facilityId, btnEl = null, { silent = false } = {}) {
     const f = currentFacilities.find((item) => item.id === facilityId);
     if (!f) return;
+    if (summarizingIds.has(f.id)) return;
 
     if (!canUseGemini()) {
-      showToast('GASプロキシ（GEMINI_API_KEY）または設定のGemini APIキーが必要です', 'warning');
-      openSettingsDialog();
+      if (!silent) {
+        showToast('GASプロキシ（GEMINI_API_KEY）または設定のGemini APIキーが必要です', 'warning');
+        openSettingsDialog();
+      }
       return;
     }
 
-    const originalText = btnEl.textContent;
-    btnEl.textContent = '要約中...';
-    btnEl.disabled = true;
+    summarizingIds.add(f.id);
+    if (btnEl) {
+      btnEl.textContent = '要約中...';
+      btnEl.disabled = true;
+    } else {
+      renderFacilities();
+    }
 
     try {
       const reviewsText = (f.rawReviews || []).length
@@ -960,15 +977,30 @@ ${reviewsText}`;
         updatedAt: new Date().toISOString(),
       };
       saveJSON(STORAGE_KEYS.aiSummaries, aiSummaries);
-      renderFacilities();
-      showToast(`「${f.name}」の口コミをGeminiで要約しました`, 'success');
+      if (!silent) {
+        showToast(`「${f.name}」の口コミをGeminiで要約しました`, 'success');
+      }
     } catch (err) {
       console.error('Gemini summarize error:', err);
-      const reason = String(err?.message || err || 'エラー').slice(0, 180);
-      showToast(`Gemini要約失敗: ${reason}`, 'error', 8000);
-      btnEl.textContent = originalText;
-      btnEl.disabled = false;
+      if (!silent) {
+        const reason = String(err?.message || err || 'エラー').slice(0, 180);
+        showToast(`Gemini要約失敗: ${reason}`, 'error', 8000);
+      }
+    } finally {
+      summarizingIds.delete(f.id);
+      renderFacilities();
     }
+  }
+
+  function autoSummarizeTop3() {
+    if (!canUseGemini() || !navigator.onLine) return;
+    const targets = currentFacilities
+      .slice(0, 3)
+      .filter((f) => !aiSummaries[f.id]?.generatedByGemini && !summarizingIds.has(f.id));
+    if (!targets.length) return;
+    Promise.allSettled(
+      targets.map((f) => handleSummarizeFacility(f.id, null, { silent: true }))
+    );
   }
 
   async function handleSummarizeAll() {
@@ -980,10 +1012,10 @@ ${reviewsText}`;
     const target = currentFacilities.slice(0, 3);
     if (!target.length) return;
     showToast(`上位${target.length}施設をGeminiで要約中...`, 'info', 2500);
-    for (const f of target) {
-      const btn = document.querySelector(`.summarize-one-btn[data-id="${CSS.escape(f.id)}"]`);
-      if (btn) await handleSummarizeFacility(f.id, btn);
-    }
+    await Promise.allSettled(
+      target.map((f) => handleSummarizeFacility(f.id, null, { silent: true }))
+    );
+    showToast(`上位${target.length}施設のGemini要約を更新しました`, 'success');
   }
 
   function handleGetGeolocation() {
